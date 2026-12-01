@@ -31,6 +31,11 @@
         </div>
         <div class="inline">
           <button @click="play(video.date)">▶ Lire</button>
+          <!-- Meme origine que la page (nginx) : l'attribut download enregistre le fichier
+               dans le dossier Telechargements du navigateur au lieu de l'ouvrir -->
+          <a class="button secondary" :href="api.videoUrl(video.date)" :download="`camera-${video.date}.mp4`">
+            ⬇ Télécharger
+          </a>
           <button class="danger" :disabled="deleting === video.date" @click="remove(video.date)">🗑 Supprimer</button>
         </div>
       </li>

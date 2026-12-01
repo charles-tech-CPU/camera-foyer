@@ -39,7 +39,10 @@ a { color: var(--primary); text-decoration: none; }
 main { padding: 16px 20px; width: 100%; max-width: 960px; margin: 0 auto; }
 
 /* Boutons larges, pensés pour le doigt (min 48px de cible tactile) */
-button {
+button, a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 16px;
   font-weight: 600;
   padding: 12px 18px;
@@ -51,9 +54,9 @@ button {
   cursor: pointer;
 }
 button.icon { min-width: 48px; padding: 12px; font-size: 20px; }
-button.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+button.secondary, a.button.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 button.danger { background: var(--danger); color: #fff; }
-button:active { transform: scale(0.97); }
+button:active, a.button:active { transform: scale(0.97); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .inline { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
