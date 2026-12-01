@@ -155,3 +155,31 @@ button.thumb img { width: 100%; height: 100%; object-fit: cover; display: block;
 .storage-gauge { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
 .storage-gauge-fill { height: 100%; background: var(--primary); }
 .storage-gauge-fill.full { background: var(--danger); }
+
+/* Videos personnelles */
+.personal { margin-top: 10px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.section-header .section-title { margin: 0; }
+.competition-title { font-size: 17px; margin: 16px 0 8px; color: var(--text-muted); }
+.video-row.personal-row { border-left-color: #8a4fd6; }
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.upload-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px; }
+.upload-form input {
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+.progress { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }

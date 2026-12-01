@@ -10,17 +10,19 @@
   <main>
     <section v-if="playing" class="player">
       <div class="player-header">
-        <h2 class="date-title">{{ formatDate(playing.date) }}<span v-if="playing.kind === 'gardees'"> · gardée</span></h2>
+        <h2 class="date-title">
+          {{ playing.title ?? formatDate(playing.id) }}<span v-if="playing.kind === 'gardees'"> · gardée</span>
+        </h2>
         <button class="icon secondary" title="Fermer le lecteur" @click="playing = null">✕</button>
       </div>
       <!-- :key recree la balise a chaque changement de video (sinon certains navigateurs gardent l'ancienne) -->
-      <video :key="playing.kind + playing.date" :src="api.videoUrl(playing.kind, playing.date)" controls autoplay preload="metadata"></video>
+      <video :key="playing.kind + playing.id" :src="api.videoUrl(playing.kind, playing.id)" controls autoplay preload="metadata"></video>
     </section>
 
     <StorageSummary :storage="storage" :videos="videos" />
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && videos.length === 0 && kept.length === 0" class="empty-hint">Chargement…</p>
+    <p v-if="loading && !loaded" class="empty-hint">Chargement…</p>
 
     <h2 class="section-title">Vidéos de la caméra</h2>
     <p v-if="!loading && !error && videos.length === 0" class="empty-hint">
@@ -59,6 +61,15 @@
         </VideoRow>
       </ul>
     </template>
+
+    <PersonalVideos
+      v-if="loaded"
+      :videos="personal"
+      :playing-id="playing?.kind === 'perso' ? playing.id : null"
+      @play="video => play('perso', video.id, video.title)"
+      @stop="id => stopIfPlaying('perso', id)"
+      @changed="load"
+    />
   </main>
 </template>
 
@@ -69,11 +80,14 @@ import { PORTAL_URL } from './portal'
 import { formatDate } from './format'
 import VideoRow from './components/VideoRow.vue'
 import StorageSummary from './components/StorageSummary.vue'
+import PersonalVideos from './components/PersonalVideos.vue'
 
 const videos = ref([])
 const kept = ref([])
 const storage = ref(null)
-// { kind: 'jours' | 'gardees', date }
+const personal = ref([])
+const loaded = ref(false)
+// { kind: 'jours' | 'gardees' | 'perso', id: date ou identifiant, title (perso seulement) }
 const playing = ref(null)
 const busy = ref(null)
 const loading = ref(false)
@@ -83,10 +97,14 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [daily, keptVideos, disk] = await Promise.all([api.getVideos(), api.getKept(), api.getStorage()])
+    const [daily, keptVideos, disk, personalVideos] = await Promise.all([
+      api.getVideos(), api.getKept(), api.getStorage(), api.getPersonal()
+    ])
     videos.value = daily
     kept.value = keptVideos
     storage.value = disk
+    personal.value = personalVideos
+    loaded.value = true
   } catch {
     error.value = 'Impossible de charger la liste des vidéos.'
   } finally {
@@ -94,18 +112,18 @@ async function load() {
   }
 }
 
-function play(kind, date) {
-  playing.value = { kind, date }
+function play(kind, id, title = null) {
+  playing.value = { kind, id, title }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-function isPlaying(kind, date) {
-  return playing.value?.kind === kind && playing.value?.date === date
+function isPlaying(kind, id) {
+  return playing.value?.kind === kind && playing.value?.id === id
 }
 
 // Libere le fichier avant de le deplacer ou de le supprimer s'il est en cours de lecture
-function stopIfPlaying(kind, date) {
-  if (isPlaying(kind, date)) {
+function stopIfPlaying(kind, id) {
+  if (isPlaying(kind, id)) {
     playing.value = null
   }
 }

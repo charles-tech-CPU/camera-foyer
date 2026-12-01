@@ -15,7 +15,8 @@ const client = axios.create({ baseURL: BASE_URL })
 // Par categorie : route de l'API et chemin nginx des fichiers
 const CATEGORIES = {
   jours: { api: 'videos', files: 'videos' },
-  gardees: { api: 'kept', files: 'gardees' }
+  gardees: { api: 'kept', files: 'gardees' },
+  perso: { api: 'personal', files: 'perso' }
 }
 
 export default {
@@ -41,17 +42,38 @@ export default {
   deleteKept(date) {
     return client.delete(`/kept/${date}`)
   },
+  // [{ id, title, date, competition, status: CONVERTING | READY | FAILED, size, ... }]
+  getPersonal() {
+    return client.get('/personal').then(r => r.data)
+  },
+  // Envoi d'une video perso ; onProgress(pourcentage) suit l'envoi. La conversion se fait ensuite
+  // en arriere-plan sur le serveur.
+  uploadPersonal(file, { title, date, competition }, onProgress) {
+    const data = new FormData()
+    data.append('file', file)
+    data.append('title', title)
+    data.append('date', date)
+    data.append('competition', competition ?? '')
+    return client.post('/personal', data, {
+      timeout: 0,
+      onUploadProgress: e => onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0)
+    }).then(r => r.data)
+  },
+  deletePersonal(id) {
+    return client.delete(`/personal/${id}`)
+  },
   // { dailyBytes, keptBytes, personalBytes, diskTotal, diskFree } en octets
   getStorage() {
     return client.get('/storage').then(r => r.data)
   },
   // Vignette JPEG creee par le backend (ffmpeg) a la premiere demande, puis gardee en cache
-  thumbnailUrl(kind, date) {
-    return `${BASE_URL}/${CATEGORIES[kind].api}/${date}/thumbnail`
+  // id : date AAAA-MM-JJ (jours, gardees) ou identifiant (perso)
+  thumbnailUrl(kind, id) {
+    return `${BASE_URL}/${CATEGORIES[kind].api}/${id}/thumbnail`
   },
   // Fichier servi directement par nginx (meme origine que la page), pas par le backend :
   // nginx gere les requetes Range, indispensables pour avancer/reculer dans la video.
-  videoUrl(kind, date) {
-    return `/${CATEGORIES[kind].files}/${date}.mp4`
+  videoUrl(kind, id) {
+    return `/${CATEGORIES[kind].files}/${id}.mp4`
   }
 }

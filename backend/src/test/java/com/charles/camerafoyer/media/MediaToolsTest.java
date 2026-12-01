@@ -70,4 +70,30 @@ class MediaToolsTest {
 
         assertThat(lastCommand()).startsWith("ffmpeg").containsSequence("-ss", "0.000");
     }
+
+    @Test
+    void litLeCodecDeLaPremierePisteVideo() {
+        when(runner.run(any(), any())).thenReturn("hevc\n");
+
+        assertThat(tools("").videoCodec(Path.of("v.mov"))).isEqualTo("hevc");
+        assertThat(lastCommand()).containsSequence("-select_streams", "v:0");
+    }
+
+    @Test
+    void reencodeEnH264SurUnSeulCoeur() {
+        tools("").convertToMp4(Path.of("v.mov"), Path.of("v.part"), true);
+
+        assertThat(lastCommand())
+                .containsSequence("-c:v", "libx264")
+                .containsSequence("-pix_fmt", "yuv420p")
+                .containsSequence("-threads", "1")
+                .containsSequence("-movflags", "+faststart", "-f", "mp4", "v.part");
+    }
+
+    @Test
+    void recopieSansReencoderUneVideoDejaEnH264() {
+        tools("").convertToMp4(Path.of("v.mov"), Path.of("v.part"), false);
+
+        assertThat(lastCommand()).containsSequence("-c", "copy").doesNotContain("libx264");
+    }
 }

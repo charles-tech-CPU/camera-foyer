@@ -13,5 +13,6 @@ COPY --from=build /app/dist /usr/share/nginx/html
 # Points de montage des videos, ex :
 #   -v /var/lib/motion/jours:/usr/share/nginx/videos:ro
 #   -v /var/lib/camera-foyer/gardees:/usr/share/nginx/gardees:ro
-RUN mkdir -p /usr/share/nginx/videos /usr/share/nginx/gardees
+#   -v /var/lib/camera-foyer/perso:/usr/share/nginx/perso:ro
+RUN mkdir -p /usr/share/nginx/videos /usr/share/nginx/gardees /usr/share/nginx/perso
 EXPOSE 80
