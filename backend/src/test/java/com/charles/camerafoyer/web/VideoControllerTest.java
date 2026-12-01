@@ -1,11 +1,20 @@
 package com.charles.camerafoyer.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.charles.camerafoyer.media.MediaException;
+import com.charles.camerafoyer.media.MediaTools;
+import com.charles.camerafoyer.service.ThumbnailService;
 import com.charles.camerafoyer.service.VideoService;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,13 +31,19 @@ class VideoControllerTest {
     @TempDir
     Path videos;
 
+    @TempDir
+    Path data;
+
+    private final MediaTools media = mock(MediaTools.class);
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() throws IOException {
         Files.write(videos.resolve("2026-10-08.mp4"), new byte[1024]);
         Files.write(videos.resolve("2026-10-09.mp4"), new byte[2048]);
-        mvc = MockMvcBuilders.standaloneSetup(new VideoController(new VideoService(videos.toString())))
+        mvc = MockMvcBuilders.standaloneSetup(new VideoController(
+                        new VideoService(videos.toString()), new ThumbnailService(data.toString(), media)))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -64,5 +79,42 @@ class VideoControllerTest {
         mvc.perform(delete("/api/videos/2026-10-9")).andExpect(status().isBadRequest());
 
         assertThat(videos.resolve("2026-10-09.mp4")).exists();
+    }
+
+    @Test
+    void thumbnailRenvoieUnJpeg() throws Exception {
+        when(media.durationSeconds(any())).thenReturn(10.0);
+        doAnswer(call -> Files.write(call.getArgument(2, Path.class), new byte[] {7, 8}))
+                .when(media)
+                .extractFrame(any(), anyDouble(), any());
+
+        mvc.perform(get("/api/videos/2026-10-09/thumbnail"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(new byte[] {7, 8}));
+    }
+
+    @Test
+    void thumbnailDUneVideoAbsenteRenvoie404() throws Exception {
+        mvc.perform(get("/api/videos/2026-10-01/thumbnail")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void thumbnailRenvoie503SiFfmpegEchoue() throws Exception {
+        when(media.durationSeconds(any())).thenThrow(new MediaException("ffprobe absent"));
+
+        mvc.perform(get("/api/videos/2026-10-09/thumbnail")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void listerSupprimeLesVignettesDesVideosPurgees() throws Exception {
+        Path thumbs = Files.createDirectories(data.resolve("vignettes"));
+        Files.write(thumbs.resolve("jours-2026-10-01.jpg"), new byte[1]);
+        Files.write(thumbs.resolve("jours-2026-10-09.jpg"), new byte[1]);
+
+        mvc.perform(get("/api/videos")).andExpect(status().isOk());
+
+        assertThat(thumbs.resolve("jours-2026-10-01.jpg")).doesNotExist();
+        assertThat(thumbs.resolve("jours-2026-10-09.jpg")).exists();
     }
 }

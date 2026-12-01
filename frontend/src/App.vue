@@ -25,6 +25,17 @@
 
     <ul class="video-list">
       <li v-for="video in videos" :key="video.date" class="video-row" :class="{ active: video.date === playing }">
+        <button class="thumb" :title="`Lire la vidéo du ${formatDate(video.date)}`" @click="play(video.date)">
+          <!-- loading=lazy : le serveur cree les vignettes une par une, seulement celles affichees -->
+          <img
+            v-if="!brokenThumbs.has(video.date)"
+            :src="api.thumbnailUrl(video.date)"
+            alt=""
+            loading="lazy"
+            @error="brokenThumbs.add(video.date)"
+          >
+          <span v-else class="thumb-placeholder">📹</span>
+        </button>
         <div class="video-info">
           <div class="video-date">{{ formatDate(video.date) }}</div>
           <div class="video-size">{{ formatSize(video.size) }}</div>
@@ -44,7 +55,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import api from './services/api'
 import { PORTAL_URL } from './portal'
 
@@ -53,10 +64,13 @@ const playing = ref(null)
 const deleting = ref(null)
 const loading = ref(false)
 const error = ref('')
+// Vignettes en echec (ffmpeg indisponible, video illisible) : on affiche un pictogramme a la place
+const brokenThumbs = reactive(new Set())
 
 async function load() {
   loading.value = true
   error.value = ''
+  brokenThumbs.clear()
   try {
     videos.value = await api.getVideos()
   } catch {

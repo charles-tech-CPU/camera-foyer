@@ -31,12 +31,20 @@ mvn spring-boot:run
 | Variable d'environnement | Rôle | Défaut |
 |---|---|---|
 | `VIDEOS_DIR` | Dossier contenant les fichiers `AAAA-MM-JJ.mp4` | `/var/lib/motion/jours` |
+| `DATA_DIR` | Données de l'appli, hors de portée de la purge des 7 jours : `vignettes/` (cache) | `/var/lib/camera-foyer` |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | Exécutables ffmpeg et ffprobe | `/usr/bin/ffmpeg` / `/usr/bin/ffprobe` |
+| `NICE_PATH` | `nice`, pour lancer ffmpeg en priorité minimale (ignoré s'il est absent) | `/usr/bin/nice` |
 | `CORS_ALLOWED_ORIGINS` | Motifs d'origines autorisées, séparés par des virgules (ex: `http://*:8186,https://*:8286`) | `http://*:5179,https://*.ts.net:[*]` |
 
 | Méthode | URL | Description |
 |---|---|---|
 | GET | `/api/videos` | `[{ "date": "AAAA-MM-JJ", "size": <octets> }]`, de la plus récente à la plus ancienne |
+| GET | `/api/videos/{date}/thumbnail` | Vignette JPEG (image du milieu, 320 px de large) : créée par ffmpeg à la première demande puis gardée dans `DATA_DIR/vignettes`. 503 si ffmpeg échoue |
 | DELETE | `/api/videos/{date}` | Supprime `{date}.mp4` : 204 si supprimé, 404 si absent, 400 si `date` n'est pas une date `AAAA-MM-JJ` valide |
+
+Le serveur a un CPU faible : ffmpeg tourne via `nice -n 19` et une seule
+vignette est créée à la fois. Les vignettes des vidéos purgées sont effacées
+au listage suivant. L'image Docker du backend embarque ffmpeg.
 
 Les fichiers dont le nom n'est pas une date valide (`notes.mp4`,
 `2026-02-30.mp4`, `.part`…) sont ignorés. Le paramètre `date` est validé

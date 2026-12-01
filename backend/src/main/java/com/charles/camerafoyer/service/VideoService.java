@@ -56,6 +56,20 @@ public class VideoService {
     }
 
     /**
+     * Fichier de la video du jour donne (AAAA-MM-JJ).
+     *
+     * @throws IllegalArgumentException si la date n'est pas au format attendu
+     * @throws VideoNotFoundException si aucune video n'existe pour cette date
+     */
+    public Path file(String date) {
+        Path file = resolve(date);
+        if (!Files.isRegularFile(file)) {
+            throw new VideoNotFoundException(date);
+        }
+        return file;
+    }
+
+    /**
      * Supprime la video du jour donne (AAAA-MM-JJ).
      *
      * @throws IllegalArgumentException si la date n'est pas au format attendu

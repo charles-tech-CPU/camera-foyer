@@ -20,6 +20,10 @@ export default {
   deleteVideo(date) {
     return client.delete(`/videos/${date}`)
   },
+  // Vignette JPEG creee par le backend (ffmpeg) a la premiere demande, puis gardee en cache
+  thumbnailUrl(date) {
+    return `${BASE_URL}/videos/${date}/thumbnail`
+  },
   // Fichier servi directement par nginx (meme origine que la page), pas par le backend :
   // nginx gere les requetes Range, indispensables pour avancer/reculer dans la video.
   videoUrl(date) {

@@ -5,6 +5,15 @@ app:
   videos:
     # Dossier ou le script de nuit depose une video par jour (AAAA-MM-JJ.mp4)
     dir: ${VIDEOS_DIR:/var/lib/motion/jours}
+  data:
+    # Donnees propres a l'appli, hors de la portee de la purge des 7 jours :
+    # vignettes/ (cache), gardees/ (videos exemptees de purge), perso/ (videos importees)
+    dir: ${DATA_DIR:/var/lib/camera-foyer}
+  media:
+    ffmpeg: ${FFMPEG_PATH:/usr/bin/ffmpeg}
+    ffprobe: ${FFPROBE_PATH:/usr/bin/ffprobe}
+    # Lance ffmpeg en priorite minimale (CPU faible) ; ignore si absent ou vide
+    nice: ${NICE_PATH:/usr/bin/nice}
   cors:
     # Liste de motifs separes par des virgules (ex: http://*:8186,https://*:8286).
     # Absente ou vide : Vite en LAN et acces HTTPS via Tailscale (WebConfig.DEFAULT_ALLOWED_ORIGINS).
