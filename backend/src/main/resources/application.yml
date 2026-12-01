@@ -5,6 +5,9 @@ app:
   videos:
     # Dossier ou le script de nuit depose une video par jour (AAAA-MM-JJ.mp4)
     dir: ${VIDEOS_DIR:/var/lib/motion/jours}
+  retention:
+    # N du cron de purge "find ... -mtime +N -delete" (voir RetentionPolicy)
+    days: ${RETENTION_DAYS:7}
   data:
     # Donnees propres a l'appli, hors de la portee de la purge des 7 jours :
     # vignettes/ (cache), gardees/ (videos exemptees de purge), perso/ (videos importees)

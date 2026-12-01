@@ -8,17 +8,23 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.charles.camerafoyer.media.MediaException;
 import com.charles.camerafoyer.media.MediaTools;
+import com.charles.camerafoyer.service.KeptVideoService;
+import com.charles.camerafoyer.service.RetentionPolicy;
 import com.charles.camerafoyer.service.ThumbnailService;
 import com.charles.camerafoyer.service.VideoService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,8 +48,14 @@ class VideoControllerTest {
     void setUp() throws IOException {
         Files.write(videos.resolve("2026-10-08.mp4"), new byte[1024]);
         Files.write(videos.resolve("2026-10-09.mp4"), new byte[2048]);
+        VideoService daily = new VideoService(videos.toString());
+        RetentionPolicy retention =
+                new RetentionPolicy(7, Clock.fixed(Instant.parse("2026-10-10T10:00:00Z"), ZoneId.of("Europe/Paris")));
         mvc = MockMvcBuilders.standaloneSetup(new VideoController(
-                        new VideoService(videos.toString()), new ThumbnailService(data.toString(), media)))
+                        daily,
+                        new ThumbnailService(data.toString(), media),
+                        new KeptVideoService(daily, data.toString(), retention),
+                        retention))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -55,6 +67,7 @@ class VideoControllerTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].date").value("2026-10-09"))
                 .andExpect(jsonPath("$[0].size").value(2048))
+                .andExpect(jsonPath("$[0].purgeDate").value("2026-10-17"))
                 .andExpect(jsonPath("$[1].date").value("2026-10-08"))
                 .andExpect(jsonPath("$[1].size").value(1024));
     }
@@ -116,5 +129,27 @@ class VideoControllerTest {
 
         assertThat(thumbs.resolve("jours-2026-10-01.jpg")).doesNotExist();
         assertThat(thumbs.resolve("jours-2026-10-09.jpg")).exists();
+    }
+
+    @Test
+    void keepDeplaceLaVideoDansLesVideosGardees() throws Exception {
+        mvc.perform(post("/api/videos/2026-10-09/keep"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-10-09"))
+                .andExpect(jsonPath("$.size").value(2048))
+                .andExpect(jsonPath("$.purgeDate").doesNotExist());
+
+        assertThat(videos.resolve("2026-10-09.mp4")).doesNotExist();
+        assertThat(data.resolve("gardees/2026-10-09.mp4")).hasSize(2048);
+    }
+
+    @Test
+    void keepDUneVideoDejaGardeeRenvoie409() throws Exception {
+        Files.createDirectories(data.resolve("gardees"));
+        Files.write(data.resolve("gardees/2026-10-09.mp4"), new byte[1]);
+
+        mvc.perform(post("/api/videos/2026-10-09/keep")).andExpect(status().isConflict());
+
+        assertThat(videos.resolve("2026-10-09.mp4")).exists();
     }
 }

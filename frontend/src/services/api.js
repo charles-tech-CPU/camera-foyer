@@ -12,21 +12,42 @@ const BASE_URL = window.location.protocol === 'https:'
   : `http://${window.location.hostname}:${PORT_BACKEND_HTTP}/api`
 const client = axios.create({ baseURL: BASE_URL })
 
+// Par categorie : route de l'API et chemin nginx des fichiers
+const CATEGORIES = {
+  jours: { api: 'videos', files: 'videos' },
+  gardees: { api: 'kept', files: 'gardees' }
+}
+
 export default {
-  // [{ date: 'AAAA-MM-JJ', size: <octets> }], de la plus recente a la plus ancienne
+  // [{ date: 'AAAA-MM-JJ', size: <octets>, purgeDate: 'AAAA-MM-JJ' }], de la plus recente a la plus ancienne
   getVideos() {
     return client.get('/videos').then(r => r.data)
   },
   deleteVideo(date) {
     return client.delete(`/videos/${date}`)
   },
+  // Deplace la video dans les videos gardees (jamais purgees)
+  keepVideo(date) {
+    return client.post(`/videos/${date}/keep`)
+  },
+  // [{ date, size }] des videos gardees
+  getKept() {
+    return client.get('/kept').then(r => r.data)
+  },
+  // { deleted: true } si la video, trop ancienne, a ete supprimee au lieu d'etre remise dans les videos du jour
+  unkeepVideo(date) {
+    return client.post(`/kept/${date}/unkeep`).then(r => r.data)
+  },
+  deleteKept(date) {
+    return client.delete(`/kept/${date}`)
+  },
   // Vignette JPEG creee par le backend (ffmpeg) a la premiere demande, puis gardee en cache
-  thumbnailUrl(date) {
-    return `${BASE_URL}/videos/${date}/thumbnail`
+  thumbnailUrl(kind, date) {
+    return `${BASE_URL}/${CATEGORIES[kind].api}/${date}/thumbnail`
   },
   // Fichier servi directement par nginx (meme origine que la page), pas par le backend :
   // nginx gere les requetes Range, indispensables pour avancer/reculer dans la video.
-  videoUrl(date) {
-    return `/videos/${date}.mp4`
+  videoUrl(kind, date) {
+    return `/${CATEGORIES[kind].files}/${date}.mp4`
   }
 }

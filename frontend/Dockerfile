@@ -10,7 +10,8 @@ RUN npm run build
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
-# Point de montage du dossier des videos, ex :
-#   docker run -v /var/lib/motion/jours:/usr/share/nginx/videos:ro ...
-RUN mkdir -p /usr/share/nginx/videos
+# Points de montage des videos, ex :
+#   -v /var/lib/motion/jours:/usr/share/nginx/videos:ro
+#   -v /var/lib/camera-foyer/gardees:/usr/share/nginx/gardees:ro
+RUN mkdir -p /usr/share/nginx/videos /usr/share/nginx/gardees
 EXPOSE 80

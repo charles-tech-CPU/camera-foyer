@@ -60,7 +60,7 @@ class WebConfigTest {
         assertThat(api.checkOrigin("https://serveur-foyer.tail0af124.ts.net:8443"))
                 .isEqualTo("https://serveur-foyer.tail0af124.ts.net:8443");
         assertThat(api.checkOrigin("http://autre-site.example")).isNull();
-        assertThat(api.getAllowedMethods()).contains("GET", "DELETE");
+        assertThat(api.getAllowedMethods()).contains("GET", "POST", "DELETE");
     }
 
     @Test

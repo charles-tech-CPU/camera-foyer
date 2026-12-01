@@ -31,14 +31,20 @@ mvn spring-boot:run
 | Variable d'environnement | Rôle | Défaut |
 |---|---|---|
 | `VIDEOS_DIR` | Dossier contenant les fichiers `AAAA-MM-JJ.mp4` | `/var/lib/motion/jours` |
-| `DATA_DIR` | Données de l'appli, hors de portée de la purge des 7 jours : `vignettes/` (cache) | `/var/lib/camera-foyer` |
+| `RETENTION_DAYS` | Le `N` du cron de purge `find /var/lib/motion/jours -name "*.mp4" -mtime +N -delete` : la vidéo du jour J reste jusqu'au jour J+N+1 inclus | `7` |
+| `DATA_DIR` | Données de l'appli, hors de portée de la purge : `vignettes/` (cache), `gardees/` (vidéos gardées) | `/var/lib/camera-foyer` |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | Exécutables ffmpeg et ffprobe | `/usr/bin/ffmpeg` / `/usr/bin/ffprobe` |
 | `NICE_PATH` | `nice`, pour lancer ffmpeg en priorité minimale (ignoré s'il est absent) | `/usr/bin/nice` |
 | `CORS_ALLOWED_ORIGINS` | Motifs d'origines autorisées, séparés par des virgules (ex: `http://*:8186,https://*:8286`) | `http://*:5179,https://*.ts.net:[*]` |
 
 | Méthode | URL | Description |
 |---|---|---|
-| GET | `/api/videos` | `[{ "date": "AAAA-MM-JJ", "size": <octets> }]`, de la plus récente à la plus ancienne |
+| GET | `/api/videos` | `[{ "date": "AAAA-MM-JJ", "size": <octets>, "purgeDate": "AAAA-MM-JJ" }]` (`purgeDate` : dernier jour avant la purge), de la plus récente à la plus ancienne |
+| POST | `/api/videos/{date}/keep` | Garde la vidéo : elle est **déplacée** dans `DATA_DIR/gardees`, que le cron ne parcourt pas. 409 si déjà gardée |
+| GET | `/api/kept` | Vidéos gardées `[{ "date", "size" }]` |
+| GET | `/api/kept/{date}/thumbnail` | Vignette d'une vidéo gardée |
+| POST | `/api/kept/{date}/unkeep` | Ne plus garder : retour dans les vidéos du jour, ou suppression immédiate si le cron l'aurait déjà purgée → `{ "deleted": true/false }` |
+| DELETE | `/api/kept/{date}` | Supprime une vidéo gardée |
 | GET | `/api/videos/{date}/thumbnail` | Vignette JPEG (image du milieu, 320 px de large) : créée par ffmpeg à la première demande puis gardée dans `DATA_DIR/vignettes`. 503 si ffmpeg échoue |
 | DELETE | `/api/videos/{date}` | Supprime `{date}.mp4` : 204 si supprimé, 404 si absent, 400 si `date` n'est pas une date `AAAA-MM-JJ` valide |
 
@@ -74,7 +80,7 @@ monter le dossier des vidéos sur `/usr/share/nginx/videos/` :
 
 ```bash
 docker build -t camera-foyer-frontend frontend
-docker run -d -p 8186:80 -v /var/lib/motion/jours:/usr/share/nginx/videos:ro camera-foyer-frontend
+docker run -d -p 8186:80   -v /var/lib/motion/jours:/usr/share/nginx/videos:ro   -v /var/lib/camera-foyer/gardees:/usr/share/nginx/gardees:ro   camera-foyer-frontend
 ```
 
 Le volume peut être en lecture seule côté nginx : c'est le backend qui

@@ -10,69 +10,78 @@
   <main>
     <section v-if="playing" class="player">
       <div class="player-header">
-        <h2 class="date-title">{{ formatDate(playing) }}</h2>
+        <h2 class="date-title">{{ formatDate(playing.date) }}<span v-if="playing.kind === 'gardees'"> · gardée</span></h2>
         <button class="icon secondary" title="Fermer le lecteur" @click="playing = null">✕</button>
       </div>
-      <!-- :key recree la balise a chaque changement de date (sinon certains navigateurs gardent l'ancienne video) -->
-      <video :key="playing" :src="api.videoUrl(playing)" controls autoplay preload="metadata"></video>
+      <!-- :key recree la balise a chaque changement de video (sinon certains navigateurs gardent l'ancienne) -->
+      <video :key="playing.kind + playing.date" :src="api.videoUrl(playing.kind, playing.date)" controls autoplay preload="metadata"></video>
     </section>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && videos.length === 0" class="empty-hint">Chargement…</p>
-    <p v-else-if="!error && videos.length === 0" class="empty-hint">
-      Aucune vidéo pour le moment. Les vidéos de plus de 7 jours sont supprimées automatiquement.
-    </p>
+    <p v-if="loading && videos.length === 0 && kept.length === 0" class="empty-hint">Chargement…</p>
 
+    <h2 class="section-title">Vidéos de la caméra</h2>
+    <p v-if="!loading && !error && videos.length === 0" class="empty-hint">
+      Aucune vidéo pour le moment. Les vidéos sont supprimées automatiquement après 8 jours, sauf celles que vous gardez.
+    </p>
     <ul class="video-list">
-      <li v-for="video in videos" :key="video.date" class="video-row" :class="{ active: video.date === playing }">
-        <button class="thumb" :title="`Lire la vidéo du ${formatDate(video.date)}`" @click="play(video.date)">
-          <!-- loading=lazy : le serveur cree les vignettes une par une, seulement celles affichees -->
-          <img
-            v-if="!brokenThumbs.has(video.date)"
-            :src="api.thumbnailUrl(video.date)"
-            alt=""
-            loading="lazy"
-            @error="brokenThumbs.add(video.date)"
-          >
-          <span v-else class="thumb-placeholder">📹</span>
+      <VideoRow
+        v-for="video in videos"
+        :key="video.date"
+        :video="video"
+        kind="jours"
+        :active="isPlaying('jours', video.date)"
+        @play="play('jours', video.date)"
+      >
+        <button class="secondary" :disabled="busy === video.date" title="Ne jamais supprimer automatiquement cette vidéo" @click="keep(video.date)">
+          📌 Garder
         </button>
-        <div class="video-info">
-          <div class="video-date">{{ formatDate(video.date) }}</div>
-          <div class="video-size">{{ formatSize(video.size) }}</div>
-        </div>
-        <div class="inline">
-          <button @click="play(video.date)">▶ Lire</button>
-          <!-- Meme origine que la page (nginx) : l'attribut download enregistre le fichier
-               dans le dossier Telechargements du navigateur au lieu de l'ouvrir -->
-          <a class="button secondary" :href="api.videoUrl(video.date)" :download="`camera-${video.date}.mp4`">
-            ⬇ Télécharger
-          </a>
-          <button class="danger" :disabled="deleting === video.date" @click="remove(video.date)">🗑 Supprimer</button>
-        </div>
-      </li>
+        <button class="danger" :disabled="busy === video.date" @click="remove(video.date)">🗑 Supprimer</button>
+      </VideoRow>
     </ul>
+
+    <template v-if="kept.length > 0">
+      <h2 class="section-title">📌 Vidéos gardées</h2>
+      <p class="section-hint">Jamais supprimées automatiquement.</p>
+      <ul class="video-list">
+        <VideoRow
+          v-for="video in kept"
+          :key="video.date"
+          :video="video"
+          kind="gardees"
+          :active="isPlaying('gardees', video.date)"
+          @play="play('gardees', video.date)"
+        >
+          <button class="secondary" :disabled="busy === video.date" @click="unkeep(video.date)">Ne plus garder</button>
+          <button class="danger" :disabled="busy === video.date" @click="removeKept(video.date)">🗑 Supprimer</button>
+        </VideoRow>
+      </ul>
+    </template>
   </main>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import api from './services/api'
 import { PORTAL_URL } from './portal'
+import { formatDate } from './format'
+import VideoRow from './components/VideoRow.vue'
 
 const videos = ref([])
+const kept = ref([])
+// { kind: 'jours' | 'gardees', date }
 const playing = ref(null)
-const deleting = ref(null)
+const busy = ref(null)
 const loading = ref(false)
 const error = ref('')
-// Vignettes en echec (ffmpeg indisponible, video illisible) : on affiche un pictogramme a la place
-const brokenThumbs = reactive(new Set())
 
 async function load() {
   loading.value = true
   error.value = ''
-  brokenThumbs.clear()
   try {
-    videos.value = await api.getVideos()
+    const [daily, keptVideos] = await Promise.all([api.getVideos(), api.getKept()])
+    videos.value = daily
+    kept.value = keptVideos
   } catch {
     error.value = 'Impossible de charger la liste des vidéos.'
   } finally {
@@ -80,56 +89,74 @@ async function load() {
   }
 }
 
-function play(date) {
-  playing.value = date
+function play(kind, date) {
+  playing.value = { kind, date }
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function isPlaying(kind, date) {
+  return playing.value?.kind === kind && playing.value?.date === date
+}
+
+// Libere le fichier avant de le deplacer ou de le supprimer s'il est en cours de lecture
+function stopIfPlaying(kind, date) {
+  if (isPlaying(kind, date)) {
+    playing.value = null
+  }
+}
+
+// Execute une action sur une video, puis recharge les listes (la video change de section)
+async function act(date, action, failure) {
+  busy.value = date
+  error.value = ''
+  try {
+    await action()
+  } catch (e) {
+    error.value = e.response?.data?.error ? `${failure} ${e.response.data.error}` : failure
+  } finally {
+    busy.value = null
+  }
+  await load()
+}
+
+function keep(date) {
+  stopIfPlaying('jours', date)
+  return act(date, () => api.keepVideo(date), `Impossible de garder la vidéo du ${formatDate(date)}.`)
+}
+
+function unkeep(date) {
+  const msg = `Ne plus garder la vidéo du ${formatDate(date)} ?\n\n`
+    + 'Elle redevient soumise à la suppression automatique. Si elle a plus de 8 jours, elle est supprimée tout de suite.'
+  if (!window.confirm(msg)) {
+    return
+  }
+  stopIfPlaying('gardees', date)
+  return act(date, () => api.unkeepVideo(date), `Impossible de libérer la vidéo du ${formatDate(date)}.`)
 }
 
 async function remove(date) {
   if (!window.confirm(`Supprimer définitivement la vidéo du ${formatDate(date)} ?`)) {
     return
   }
-  deleting.value = date
-  error.value = ''
-  try {
-    // On libere le fichier avant de le supprimer s'il est en cours de lecture
-    if (playing.value === date) {
-      playing.value = null
+  stopIfPlaying('jours', date)
+  // 404 : deja supprimee (ex: purge automatique), le rechargement la retire de la liste
+  await act(date, () => api.deleteVideo(date).catch(e => {
+    if (e.response?.status !== 404) {
+      throw e
     }
-    await api.deleteVideo(date)
-    videos.value = videos.value.filter(v => v.date !== date)
-  } catch (e) {
-    if (e.response?.status === 404) {
-      // Deja supprimee (ex: purge automatique des 7 jours) : on la retire quand meme
-      videos.value = videos.value.filter(v => v.date !== date)
-    } else {
-      error.value = `La suppression de la vidéo du ${formatDate(date)} a échoué.`
-    }
-  } finally {
-    deleting.value = null
-  }
+  }), `La suppression de la vidéo du ${formatDate(date)} a échoué.`)
 }
 
-// "AAAA-MM-JJ" -> "jeudi 9 octobre 2026". Date construite en heure LOCALE (jamais
-// new Date('AAAA-MM-JJ'), interprete en UTC et qui peut afficher la veille).
-function formatDate(iso) {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('fr-FR', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-  })
-}
-
-const UNITS = ['octets', 'Ko', 'Mo', 'Go', 'To']
-
-function formatSize(bytes) {
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024
-    unit++
+// Confirmation renforcee : il faut taper SUPPRIMER pour effacer une video qu'on avait choisi de garder
+async function removeKept(date) {
+  const answer = window.prompt(
+    `La vidéo du ${formatDate(date)} est une vidéo GARDÉE.\n\nPour la supprimer définitivement, tapez SUPPRIMER :`
+  )
+  if (answer?.trim().toUpperCase() !== 'SUPPRIMER') {
+    return
   }
-  const digits = unit === 0 || value >= 100 ? 0 : 1
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: digits })} ${UNITS[unit]}`
+  stopIfPlaying('gardees', date)
+  await act(date, () => api.deleteKept(date), `La suppression de la vidéo du ${formatDate(date)} a échoué.`)
 }
 
 onMounted(load)

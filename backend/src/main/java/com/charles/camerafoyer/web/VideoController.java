@@ -1,6 +1,8 @@
 package com.charles.camerafoyer.web;
 
 import com.charles.camerafoyer.dto.VideoDto;
+import com.charles.camerafoyer.service.KeptVideoService;
+import com.charles.camerafoyer.service.RetentionPolicy;
 import com.charles.camerafoyer.service.ThumbnailService;
 import com.charles.camerafoyer.service.VideoService;
 import java.util.List;
@@ -11,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,10 +31,15 @@ public class VideoController {
 
     private final VideoService videoService;
     private final ThumbnailService thumbnails;
+    private final KeptVideoService kept;
+    private final RetentionPolicy retention;
 
-    public VideoController(VideoService videoService, ThumbnailService thumbnails) {
+    public VideoController(
+            VideoService videoService, ThumbnailService thumbnails, KeptVideoService kept, RetentionPolicy retention) {
         this.videoService = videoService;
         this.thumbnails = thumbnails;
+        this.kept = kept;
+        this.retention = retention;
     }
 
     @GetMapping
@@ -40,12 +48,22 @@ public class VideoController {
         // Les videos purgees par le cron des 7 jours laissent une vignette orpheline
         thumbnails.retainOnly(
                 CATEGORY, videos.stream().map(v -> key(v.date().toString())).collect(Collectors.toSet()));
-        return videos;
+        return videos.stream()
+                .map(v -> v.withPurgeDate(retention.purgeDate(v.date())))
+                .toList();
     }
 
     @GetMapping(value = "/{date}/thumbnail", produces = MediaType.IMAGE_JPEG_VALUE)
     public ResponseEntity<Resource> thumbnail(@PathVariable String date) {
         return ThumbnailResponses.of(thumbnails.thumbnail(key(date), videoService.file(date)));
+    }
+
+    /** Garde la video : elle passe dans les videos gardees et echappe a la purge automatique. */
+    @PostMapping("/{date}/keep")
+    public VideoDto keep(@PathVariable String date) {
+        VideoDto video = kept.keep(date);
+        thumbnails.delete(key(date));
+        return video;
     }
 
     @DeleteMapping("/{date}")
