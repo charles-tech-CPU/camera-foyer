@@ -17,6 +17,8 @@
       <video :key="playing.kind + playing.date" :src="api.videoUrl(playing.kind, playing.date)" controls autoplay preload="metadata"></video>
     </section>
 
+    <StorageSummary :storage="storage" :videos="videos" />
+
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="loading && videos.length === 0 && kept.length === 0" class="empty-hint">Chargement…</p>
 
@@ -66,9 +68,11 @@ import api from './services/api'
 import { PORTAL_URL } from './portal'
 import { formatDate } from './format'
 import VideoRow from './components/VideoRow.vue'
+import StorageSummary from './components/StorageSummary.vue'
 
 const videos = ref([])
 const kept = ref([])
+const storage = ref(null)
 // { kind: 'jours' | 'gardees', date }
 const playing = ref(null)
 const busy = ref(null)
@@ -79,9 +83,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [daily, keptVideos] = await Promise.all([api.getVideos(), api.getKept()])
+    const [daily, keptVideos, disk] = await Promise.all([api.getVideos(), api.getKept(), api.getStorage()])
     videos.value = daily
     kept.value = keptVideos
+    storage.value = disk
   } catch {
     error.value = 'Impossible de charger la liste des vidéos.'
   } finally {

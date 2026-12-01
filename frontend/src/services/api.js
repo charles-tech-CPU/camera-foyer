@@ -41,6 +41,10 @@ export default {
   deleteKept(date) {
     return client.delete(`/kept/${date}`)
   },
+  // { dailyBytes, keptBytes, personalBytes, diskTotal, diskFree } en octets
+  getStorage() {
+    return client.get('/storage').then(r => r.data)
+  },
   // Vignette JPEG creee par le backend (ffmpeg) a la premiere demande, puis gardee en cache
   thumbnailUrl(kind, date) {
     return `${BASE_URL}/${CATEGORIES[kind].api}/${date}/thumbnail`

@@ -45,6 +45,7 @@ mvn spring-boot:run
 | GET | `/api/kept/{date}/thumbnail` | Vignette d'une vidéo gardée |
 | POST | `/api/kept/{date}/unkeep` | Ne plus garder : retour dans les vidéos du jour, ou suppression immédiate si le cron l'aurait déjà purgée → `{ "deleted": true/false }` |
 | DELETE | `/api/kept/{date}` | Supprime une vidéo gardée |
+| GET | `/api/storage` | Espace disque en octets : `{ "dailyBytes", "keptBytes", "personalBytes", "diskTotal", "diskFree" }` |
 | GET | `/api/videos/{date}/thumbnail` | Vignette JPEG (image du milieu, 320 px de large) : créée par ffmpeg à la première demande puis gardée dans `DATA_DIR/vignettes`. 503 si ffmpeg échoue |
 | DELETE | `/api/videos/{date}` | Supprime `{date}.mp4` : 204 si supprimé, 404 si absent, 400 si `date` n'est pas une date `AAAA-MM-JJ` valide |
 
