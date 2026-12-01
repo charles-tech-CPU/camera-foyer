@@ -11,10 +11,11 @@ différents (backend 8086 / 8386 en HTTPS, Vite 5179).
 
 ## 1. Principe
 
-- Chaque nuit, un script côté serveur assemble les enregistrements de la
-  caméra en **un fichier par jour**, `AAAA-MM-JJ.mp4`, dans un dossier
-  (par défaut `/var/lib/motion/jours`). Une purge automatique supprime déjà
-  les fichiers de plus de 7 jours.
+- Chaque nuit, un script côté serveur ([`serveur/`](serveur/README.md))
+  assemble les enregistrements de la caméra en **un fichier par jour**,
+  `AAAA-MM-JJ.mp4`, plus sa timeline des mouvements `AAAA-MM-JJ.json`, dans
+  `/var/lib/motion/jours`. Une purge automatique (cron) supprime les fichiers
+  de plus de 7 jours pleins.
 - Le **backend** liste ce dossier et supprime un fichier à la demande. Il ne
   sert **pas** les vidéos elles-mêmes.
 - **nginx** (le conteneur du frontend) sert directement les vidéos sous
@@ -40,9 +41,11 @@ mvn spring-boot:run
 | Méthode | URL | Description |
 |---|---|---|
 | GET | `/api/videos` | `[{ "date": "AAAA-MM-JJ", "size": <octets>, "purgeDate": "AAAA-MM-JJ" }]` (`purgeDate` : dernier jour avant la purge), de la plus récente à la plus ancienne |
+| GET | `/api/videos/{date}/timeline` | Moments de mouvement : `{ "available", "events": [{ "start": "HH:MM:SS", "end", "offset", "duration" }] }` (`offset` = position en secondes dans la vidéo). `available: false` si la journée n'a pas de `.json` |
 | POST | `/api/videos/{date}/keep` | Garde la vidéo : elle est **déplacée** dans `DATA_DIR/gardees`, que le cron ne parcourt pas. 409 si déjà gardée |
 | GET | `/api/kept` | Vidéos gardées `[{ "date", "size" }]` |
 | GET | `/api/kept/{date}/thumbnail` | Vignette d'une vidéo gardée |
+| GET | `/api/kept/{date}/timeline` | Timeline d'une vidéo gardée (le `.json` suit sa vidéo quand on la garde ou la libère) |
 | POST | `/api/kept/{date}/unkeep` | Ne plus garder : retour dans les vidéos du jour, ou suppression immédiate si le cron l'aurait déjà purgée → `{ "deleted": true/false }` |
 | DELETE | `/api/kept/{date}` | Supprime une vidéo gardée |
 | GET | `/api/personal` | Vidéos personnelles `[{ "id", "title", "date", "competition", "status", "size", "originalName", "uploadedAt" }]`, `status` valant `CONVERTING`, `READY` ou `FAILED` |

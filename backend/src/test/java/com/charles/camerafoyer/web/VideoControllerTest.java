@@ -18,7 +18,9 @@ import com.charles.camerafoyer.media.MediaTools;
 import com.charles.camerafoyer.service.KeptVideoService;
 import com.charles.camerafoyer.service.RetentionPolicy;
 import com.charles.camerafoyer.service.ThumbnailService;
+import com.charles.camerafoyer.service.TimelineReader;
 import com.charles.camerafoyer.service.VideoService;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,7 +57,8 @@ class VideoControllerTest {
                         daily,
                         new ThumbnailService(data.toString(), media),
                         new KeptVideoService(daily, data.toString(), retention),
-                        retention))
+                        retention,
+                        new TimelineReader(JsonMapper.builder().build())))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -151,5 +154,44 @@ class VideoControllerTest {
         mvc.perform(post("/api/videos/2026-10-09/keep")).andExpect(status().isConflict());
 
         assertThat(videos.resolve("2026-10-09.mp4")).exists();
+    }
+
+    @Test
+    void timelineRegroupeLesClipsParEvenement() throws Exception {
+        Files.writeString(videos.resolve("2026-10-09.json"), """
+                {"date":"2026-10-09","clips":[
+                  {"event":8,"start":"05:38:23","offset":0.0,"duration":60.0},
+                  {"event":8,"start":"05:39:23","offset":60.0,"duration":30.5},
+                  {"event":9,"start":"06:17:41","offset":90.5,"duration":45.0}]}
+                """);
+
+        mvc.perform(get("/api/videos/2026-10-09/timeline"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.events.length()").value(2))
+                .andExpect(jsonPath("$.events[0].start").value("05:38:23"))
+                .andExpect(jsonPath("$.events[0].end").value("05:39:53"))
+                .andExpect(jsonPath("$.events[0].offset").value(0.0))
+                .andExpect(jsonPath("$.events[0].duration").value(90.5))
+                .andExpect(jsonPath("$.events[1].start").value("06:17:41"))
+                .andExpect(jsonPath("$.events[1].offset").value(90.5));
+    }
+
+    @Test
+    void timelineAbsenteEstIndisponible() throws Exception {
+        mvc.perform(get("/api/videos/2026-10-08/timeline"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.events.length()").value(0));
+        mvc.perform(get("/api/videos/2026-10-01/timeline")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteSupprimeAussiLaTimeline() throws Exception {
+        Files.writeString(videos.resolve("2026-10-09.json"), "{}");
+
+        mvc.perform(delete("/api/videos/2026-10-09")).andExpect(status().isNoContent());
+
+        assertThat(videos.resolve("2026-10-09.json")).doesNotExist();
     }
 }

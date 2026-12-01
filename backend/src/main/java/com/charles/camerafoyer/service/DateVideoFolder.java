@@ -26,6 +26,9 @@ public class DateVideoFolder {
 
     private static final String EXTENSION = ".mp4";
 
+    /** Timeline des mouvements ecrite a cote de la video par le script d'assemblage. */
+    private static final String TIMELINE = ".json";
+
     // "uuuu" + STRICT : refuse aussi les dates impossibles (2026-02-30)
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
@@ -71,8 +74,14 @@ public class DateVideoFolder {
         return file;
     }
 
+    /** Fichier de timeline d'une date (qu'il existe ou non). */
+    public Path timeline(String date) {
+        Path video = resolve(date);
+        return video.resolveSibling(date + TIMELINE);
+    }
+
     /**
-     * Supprime la video du jour donne (AAAA-MM-JJ).
+     * Supprime la video du jour donne (et sa timeline) (AAAA-MM-JJ).
      *
      * @throws IllegalArgumentException si la date n'est pas au format attendu
      * @throws VideoNotFoundException si aucune video n'existe pour cette date
@@ -83,6 +92,7 @@ public class DateVideoFolder {
             if (!Files.isRegularFile(file) || !Files.deleteIfExists(file)) {
                 throw new VideoNotFoundException(date);
             }
+            Files.deleteIfExists(timeline(date));
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }

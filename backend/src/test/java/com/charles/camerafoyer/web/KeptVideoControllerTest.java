@@ -17,7 +17,9 @@ import com.charles.camerafoyer.media.MediaTools;
 import com.charles.camerafoyer.service.KeptVideoService;
 import com.charles.camerafoyer.service.RetentionPolicy;
 import com.charles.camerafoyer.service.ThumbnailService;
+import com.charles.camerafoyer.service.TimelineReader;
 import com.charles.camerafoyer.service.VideoService;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,8 +52,10 @@ class KeptVideoControllerTest {
                 new RetentionPolicy(7, Clock.fixed(Instant.parse("2026-10-10T10:00:00Z"), ZoneId.of("Europe/Paris")));
         KeptVideoService service =
                 new KeptVideoService(new VideoService(videos.toString()), data.toString(), retention);
-        mvc = MockMvcBuilders.standaloneSetup(
-                        new KeptVideoController(service, new ThumbnailService(data.toString(), media)))
+        mvc = MockMvcBuilders.standaloneSetup(new KeptVideoController(
+                        service,
+                        new ThumbnailService(data.toString(), media),
+                        new TimelineReader(JsonMapper.builder().build())))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -101,5 +105,17 @@ class KeptVideoControllerTest {
     void deleteSupprimeLaVideoGardee() throws Exception {
         mvc.perform(delete("/api/kept/2026-10-08")).andExpect(status().isNoContent());
         mvc.perform(delete("/api/kept/2026-10-08")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void timelineDUneVideoGardee() throws Exception {
+        Files.writeString(
+                data.resolve("gardees/2026-10-08.json"),
+                "{\"clips\":[{\"event\":1,\"start\":\"10:00:00\",\"offset\":0,\"duration\":20}]}");
+
+        mvc.perform(get("/api/kept/2026-10-08/timeline"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.events[0].end").value("10:00:20"));
+        mvc.perform(get("/api/kept/2026-10-01/timeline")).andExpect(status().isNotFound());
     }
 }

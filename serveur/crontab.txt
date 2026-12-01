@@ -1,0 +1,6 @@
+# Crontab root (sudo crontab -e) du serveur de la camera
+# 00:15 : assemblage des clips de la veille en jours/AAAA-MM-JJ.mp4 + timeline jours/AAAA-MM-JJ.json
+15 0 * * * /usr/local/bin/assemble-jour-camera.sh >> /var/log/motion-assemblage.log 2>&1
+# 00:30 : purge des videos (et de leur timeline) de plus de 7 jours pleins.
+# Les videos gardees et personnelles sont dans /var/lib/camera-foyer : jamais touchees.
+30 0 * * * find /var/lib/motion/jours -maxdepth 1 \( -name "*.mp4" -o -name "*.json" \) -mtime +7 -delete

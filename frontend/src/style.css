@@ -183,3 +183,42 @@ button.thumb img { width: 100%; height: 100%; object-fit: cover; display: block;
 }
 .progress { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .progress-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+
+/* Timeline des mouvements, sous le lecteur */
+.timeline { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.timeline-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 15px; color: var(--text-muted); }
+.timeline-now { color: var(--text); }
+.timeline-bar {
+  position: relative;
+  height: 44px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.timeline-tick {
+  position: absolute;
+  top: 2px;
+  padding-left: 3px;
+  border-left: 1px solid var(--border);
+  height: 100%;
+  font-size: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+/* Les reperes sont fins : min-width/min-height a 0 pour echapper au style tactile des boutons */
+button.timeline-mark {
+  position: absolute;
+  top: 16px;
+  bottom: 4px;
+  min-width: 4px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 3px;
+  background: #e8833a;
+}
+button.timeline-mark.current { background: var(--danger); }
+.timeline-events { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow-y: auto; }
+button.timeline-chip { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+button.timeline-chip.current { background: var(--primary-soft); border-color: var(--primary); }
+.timeline-chip-length { font-weight: 400; color: var(--text-muted); }

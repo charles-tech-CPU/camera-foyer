@@ -1,9 +1,11 @@
 package com.charles.camerafoyer.web;
 
+import com.charles.camerafoyer.dto.TimelineDto;
 import com.charles.camerafoyer.dto.VideoDto;
 import com.charles.camerafoyer.service.KeptVideoService;
 import com.charles.camerafoyer.service.RetentionPolicy;
 import com.charles.camerafoyer.service.ThumbnailService;
+import com.charles.camerafoyer.service.TimelineReader;
 import com.charles.camerafoyer.service.VideoService;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -33,9 +35,15 @@ public class VideoController {
     private final ThumbnailService thumbnails;
     private final KeptVideoService kept;
     private final RetentionPolicy retention;
+    private final TimelineReader timelines;
 
     public VideoController(
-            VideoService videoService, ThumbnailService thumbnails, KeptVideoService kept, RetentionPolicy retention) {
+            VideoService videoService,
+            ThumbnailService thumbnails,
+            KeptVideoService kept,
+            RetentionPolicy retention,
+            TimelineReader timelines) {
+        this.timelines = timelines;
         this.videoService = videoService;
         this.thumbnails = thumbnails;
         this.kept = kept;
@@ -56,6 +64,13 @@ public class VideoController {
     @GetMapping(value = "/{date}/thumbnail", produces = MediaType.IMAGE_JPEG_VALUE)
     public ResponseEntity<Resource> thumbnail(@PathVariable String date) {
         return ThumbnailResponses.of(thumbnails.thumbnail(key(date), videoService.file(date)));
+    }
+
+    /** Moments de mouvement de la journee, pour sauter au bon passage de la video. */
+    @GetMapping("/{date}/timeline")
+    public TimelineDto timeline(@PathVariable String date) {
+        videoService.file(date);
+        return timelines.read(videoService.timeline(date));
     }
 
     /** Garde la video : elle passe dans les videos gardees et echappe a la purge automatique. */

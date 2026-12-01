@@ -43,6 +43,7 @@ public class KeptVideoService {
             throw new ConflictException("La video du " + date + " est deja gardee");
         }
         move(source, target);
+        moveTimeline(daily.timeline(date), kept.timeline(date));
         return new VideoDto(DateVideoFolder.parseDate(date), size(target));
     }
 
@@ -63,6 +64,7 @@ public class KeptVideoService {
             throw new ConflictException("Une video du " + date + " existe deja dans les videos du jour");
         }
         move(source, target);
+        moveTimeline(kept.timeline(date), daily.timeline(date));
         return false;
     }
 
@@ -84,6 +86,18 @@ public class KeptVideoService {
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
+    }
+
+    /** La timeline suit sa video ; une journee sans timeline n'est pas une erreur. */
+    private static void moveTimeline(Path source, Path target) {
+        if (Files.isRegularFile(source)) {
+            move(source, target);
+        }
+    }
+
+    public Path timeline(String date) {
+        kept.file(date);
+        return kept.timeline(date);
     }
 
     private static long size(Path file) {

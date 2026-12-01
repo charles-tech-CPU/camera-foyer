@@ -66,6 +66,10 @@ export default {
   getStorage() {
     return client.get('/storage').then(r => r.data)
   },
+  // { available, events: [{ start: 'HH:MM:SS', end, offset: <s dans la video>, duration: <s> }] }
+  getTimeline(kind, date) {
+    return client.get(`/${CATEGORIES[kind].api}/${date}/timeline`).then(r => r.data)
+  },
   // Vignette JPEG creee par le backend (ffmpeg) a la premiere demande, puis gardee en cache
   // id : date AAAA-MM-JJ (jours, gardees) ou identifiant (perso)
   thumbnailUrl(kind, id) {

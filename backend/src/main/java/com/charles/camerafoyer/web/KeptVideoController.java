@@ -1,8 +1,10 @@
 package com.charles.camerafoyer.web;
 
+import com.charles.camerafoyer.dto.TimelineDto;
 import com.charles.camerafoyer.dto.VideoDto;
 import com.charles.camerafoyer.service.KeptVideoService;
 import com.charles.camerafoyer.service.ThumbnailService;
+import com.charles.camerafoyer.service.TimelineReader;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,10 +27,12 @@ public class KeptVideoController {
 
     private final KeptVideoService kept;
     private final ThumbnailService thumbnails;
+    private final TimelineReader timelines;
 
-    public KeptVideoController(KeptVideoService kept, ThumbnailService thumbnails) {
+    public KeptVideoController(KeptVideoService kept, ThumbnailService thumbnails, TimelineReader timelines) {
         this.kept = kept;
         this.thumbnails = thumbnails;
+        this.timelines = timelines;
     }
 
     @GetMapping
@@ -42,6 +46,11 @@ public class KeptVideoController {
     @GetMapping(value = "/{date}/thumbnail", produces = MediaType.IMAGE_JPEG_VALUE)
     public ResponseEntity<Resource> thumbnail(@PathVariable String date) {
         return ThumbnailResponses.of(thumbnails.thumbnail(key(date), kept.file(date)));
+    }
+
+    @GetMapping("/{date}/timeline")
+    public TimelineDto timeline(@PathVariable String date) {
+        return timelines.read(kept.timeline(date));
     }
 
     /** Ne plus garder : { "deleted": true } si la video, trop ancienne, a ete supprimee directement. */

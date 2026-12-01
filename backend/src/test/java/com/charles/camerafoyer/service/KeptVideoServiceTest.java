@@ -98,4 +98,19 @@ class KeptVideoServiceTest {
         assertThat(kept.resolve("2026-10-09.mp4")).doesNotExist();
         assertThatThrownBy(() -> service.delete("2026-10-09")).isInstanceOf(VideoNotFoundException.class);
     }
+
+    @Test
+    void laTimelineSuitSaVideo() throws IOException {
+        Files.write(daily.resolve("2026-10-09.mp4"), new byte[5]);
+        Files.writeString(daily.resolve("2026-10-09.json"), "{}");
+
+        service.keep("2026-10-09");
+        assertThat(daily.resolve("2026-10-09.json")).doesNotExist();
+        assertThat(kept.resolve("2026-10-09.json")).exists();
+        assertThat(service.timeline("2026-10-09")).isEqualTo(kept.resolve("2026-10-09.json"));
+
+        service.unkeep("2026-10-09");
+        assertThat(daily.resolve("2026-10-09.json")).exists();
+        assertThat(kept.resolve("2026-10-09.json")).doesNotExist();
+    }
 }

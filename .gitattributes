@@ -1,0 +1,2 @@
+# Scripts du serveur : toujours en LF, sinon bash refuse les \r
+*.sh text eol=lf

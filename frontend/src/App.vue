@@ -16,7 +16,15 @@
         <button class="icon secondary" title="Fermer le lecteur" @click="playing = null">✕</button>
       </div>
       <!-- :key recree la balise a chaque changement de video (sinon certains navigateurs gardent l'ancienne) -->
-      <video :key="playing.kind + playing.id" :src="api.videoUrl(playing.kind, playing.id)" controls autoplay preload="metadata"></video>
+      <video
+        :key="playing.kind + playing.id"
+        ref="videoEl"
+        :src="api.videoUrl(playing.kind, playing.id)"
+        controls
+        autoplay
+        preload="metadata"
+      ></video>
+      <MotionTimeline v-if="playing.kind !== 'perso'" :kind="playing.kind" :date="playing.id" :video="videoEl" @seek="seek" />
     </section>
 
     <StorageSummary :storage="storage" :videos="videos" />
@@ -81,12 +89,15 @@ import { formatDate } from './format'
 import VideoRow from './components/VideoRow.vue'
 import StorageSummary from './components/StorageSummary.vue'
 import PersonalVideos from './components/PersonalVideos.vue'
+import MotionTimeline from './components/MotionTimeline.vue'
 
 const videos = ref([])
 const kept = ref([])
 const storage = ref(null)
 const personal = ref([])
 const loaded = ref(false)
+// Balise <video> du lecteur, pour que la timeline puisse y sauter
+const videoEl = ref(null)
 // { kind: 'jours' | 'gardees' | 'perso', id: date ou identifiant, title (perso seulement) }
 const playing = ref(null)
 const busy = ref(null)
@@ -115,6 +126,14 @@ async function load() {
 function play(kind, id, title = null) {
   playing.value = { kind, id, title }
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+// Saut a un moment de la video (repere de la timeline), puis lecture
+function seek(seconds) {
+  if (videoEl.value) {
+    videoEl.value.currentTime = seconds
+    videoEl.value.play().catch(() => {})
+  }
 }
 
 function isPlaying(kind, id) {
